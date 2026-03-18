@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片滑块验证</title>
+
+
+    <link rel="icon" href="/img/icon.png" type="image/x-icon">
+    <!-- CDN 依赖 -->
+    <script src="/js/vue.js"></script>
+    <script src="/js/element.js"></script>
+    <link rel="stylesheet" href="../css/element_index.css">
+    <script src="/js/axios.min.js"></script>
+
+
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #f5f7fa;
+        }
+        .captcha-wrapper {
+            width: 380px;
+            margin: 80px auto;
+            padding: 25px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+        .captcha-title {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 16px;
+        }
+        /* 验证图片区域 */
+        .captcha-img-area {
+            position: relative;
+            width: 100%;
+            height: 180px;
+            border-radius: 8px;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* 背景图 */
+        .bg-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        /* 缺口遮罩（透明镂空） */
+        .mask-hole {
+            position: absolute;
+            border-radius: 6px;
+            background: #000;;
+            /*background: rgba(17, 16, 16, 0.7);*/
+            box-shadow: 0 0 8px rgba(53, 231, 13, 0.2);
+            /* 确保不透明 */
+            opacity: 1;
+            z-index: 10;
+        }
+        /* 拖动缺口拼图 */
+        .drag-block {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 6px;
+            box-shadow: 0 0 6px rgba(0,0,0,0.3);
+            transition: left 0.2s ease;
+            cursor: grab;
+            z-index: 10;
+        }
+        /* 滑块条 */
+        .slider-box {
+            margin-top: 18px;
+        }
+        .tip-box {
+            margin-top: 15px;
+        }
+        .btn-refresh {
+            margin-top: 15px;
+        }
+        /* 成功动画 */
+        @keyframes successShine {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .success-animate {
+            animation: successShine 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app" class="captcha-wrapper">
+    <div class="captcha-title">请完成安全验证</div>
+
+    <!-- 图片验证区域 -->
+    <div class="captcha-img-area">
+        <img :src="bgImg" class="bg-img">
+
+        <!-- 缺口遮罩 -->
+        <div
+                class="mask-hole"
+                :style="{ left: targetX + 'px', top: targetY + 'px', width: '50px', height: '50px' }"
+        ></div>
+
+        <!-- 拖动缺口拼图 -->
+        <img
+                :src="bgImg"
+                class="drag-block"
+                :style="{
+        left: currentX + 'px',
+        top: targetY + 'px',
+        objectFit: 'cover',
+        clipPath: 'circle(100% at center)'
+      }"
+        >
+    </div>
+
+    <!-- 滑块 -->
+    <el-slider
+            v-model="currentX"
+            :max="330"
+            :disabled="verified"
+            @change="handleVerify"
+            class="slider-box"
+    ></el-slider>
+
+    <!-- 提示 -->
+    <el-alert
+            :title="msg"
+            :type="alertType"
+            v-if="msg"
+            show-icon
+            class="tip-box"
+            :class="verified ? 'success-animate' : ''"
+    ></el-alert>
+
+    <!-- 刷新 -->
+    <el-button
+            type="primary"
+            plain
+            icon="el-icon-refresh"
+            @click="initCaptcha"
+            class="btn-refresh"
+    >
+        刷新验证
+    </el-button>
+</div>
+
+<script>
+    axios.defaults.withCredentials = true;
+
+    new Vue({
+        el: '#app',
+        data: {
+            bgImg: '',               // 背景图
+            currentX: 0,            // 滑块当前位置
+            targetX: 0,             // 缺口X坐标
+            targetY: 0,             // 缺口Y坐标
+            verified: false,        // 是否验证成功
+            msg: '',
+            alertType: ''
+        },
+        mounted() {
+            this.initCaptcha();
+        },
+        methods: {
+            // 初始化验证
+            async initCaptcha() {
+                this.currentX = 0;
+                this.verified = false;
+                this.msg = '';
+                this.alertType = '';
+                // 随机图片
+                this.bgImg = `https://picsum.photos/380/180?random=${Date.now()}`;
+
+                try {
+                    const { data } = await axios.get('/api/captcha/init');
+                    console.log("init")
+                    console.log(data)
+                    console.log(data.code)
+                    console.log(data.data.x)
+                    console.log(data.data.y)
+                    if (data.code === 200) {
+                        this.targetX = data.data.x;
+                        this.targetY = data.data.y;
+                        console.log("111")
+                    }
+                } catch (err) {
+                    this.msg = '验证初始化失败';
+                    this.alertType = 'error';
+                }
+            },
+
+            // 拖动验证
+            async handleVerify(val) {
+                console.log("check")
+                //val是滑块移动距离，可以是value或者其他名字
+                if (this.verified) return;
+
+                try {
+                    const { data } = await axios.post(
+                        '/api/captcha/check',
+                        `x=${val}`
+                    );
+                    console.log(data)
+                    console.log(data.msg)
+                    console.log(data.data.msg)
+                    this.msg = data.data.msg;
+                    if (data.code === 200) {
+                        this.alertType = 'success';
+                        this.verified = true;
+                    } else {
+                        this.alertType = 'error';
+                        // 失败回弹
+                        setTimeout(() => {
+                            this.currentX = 0;
+                        }, 600);
+                    }
+                } catch (err) {
+                    this.msg = '网络异常';
+                    this.alertType = 'error';
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>

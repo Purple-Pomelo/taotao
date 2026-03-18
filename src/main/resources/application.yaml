@@ -1,0 +1,17 @@
+
+
+spring:
+  # 注意缩进：datasource 是 spring 的子节点，必须缩进 2 个空格
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 替换为你的数据库地址、库名、用户名、密码
+    url: jdbc:mysql://localhost:3306/taotao?useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: mm1248..
+
+#  &allowPublicKeyRetrieval=true
+
+  mybatis-plus:
+#    mapper-locations: src/main/resources/com/example/app/mapper/*.xml
+    mapper-locations: classpath:/mapper/*.xml
+    typeAliasesPackage: com.example.app.entity
