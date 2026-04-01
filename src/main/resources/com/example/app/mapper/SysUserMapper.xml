@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+
+<mapper namespace="com.example.app.mapper.SysUserMapper">
+    <select id="[名称]" resultType="com.example.app.pojo.entity.SysUser">
+        [sql语句]
+    </select>
+    <select id="selectByNameAndPW" parameterType="map" resultType="com.example.app.pojo.entity.SysUser">
+        select *
+        from sys_user
+        where username = #{username}
+          AND password = #{password};
+    </select>
+    <select id="selectByName" parameterType="String" resultType="com.example.app.pojo.entity.SysUser">
+        select *
+        from sys_user
+        where username = #{username};
+    </select>
+    <update id="updataLoginTime" parameterType="String">
+        update sys_user set last_login_time=NOW() where username = #{username};
+    </update>
+
+</mapper>

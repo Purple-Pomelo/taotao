@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录界面</title>
+
+
+    <link rel="icon" href="/img/icon.png" type="image/x-icon">
+    <!-- CDN 依赖 -->
+    <script src="/js/vue.js"></script>
+    <script src="/js/element.js"></script>
+    <link rel="stylesheet" href="../css/element_index.css">
+    <script src="/js/axios.min.js"></script>
+
+    <style scoped>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .login-container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 400px;
+        }
+        .login-title {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #333;
+            font-size: 24px;
+        }
+        .form-item {
+            margin-bottom: 20px;
+        }
+        .form-item label {
+            display: block;
+            margin-bottom: 8px;
+            color: #666;
+        }
+        .form-item input {
+            width: 100%;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        .form-item input:focus {
+            outline: none;
+            border-color: #409eff;
+        }
+        .error-tip {
+            color: #f56c6c;
+            font-size: 12px;
+            margin-top: 5px;
+            display: none;
+        }
+        .login-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #409eff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .login-btn:hover {
+            background-color: #337ecc;
+        }
+        .login-btn:disabled {
+            background-color: #a0cfff;
+            cursor: not-allowed;
+        }
+        .message {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 14px;
+            display: none;
+        }
+        .success {
+            color: #67c23a;
+        }
+        .fail {
+            color: #f56c6c;
+        }
+    </style>
+    <!-- 引入 Vue2 -->
+    <script src="/js/vue.js"></script>
+    <!-- 引入 Axios -->
+    <script src="/js/axios.min.js"></script>
+
+</head>
+<body>
+    <div id="app" class="login-container">
+        <h2 class="login-title">系统登录</h2>
+        
+        <!-- 用户名输入 -->
+        <div class="form-item">
+            <label for="username">用户名</label>
+            <input 
+                type="text" 
+                id="username" 
+                v-model="loginForm.username" 
+                @blur="validateUsername"
+                placeholder="请输入用户名"
+            >
+            <div class="error-tip" id="usernameTip">用户名不能为空</div>
+        </div>
+        
+        <!-- 密码输入 -->
+        <div class="form-item">
+            <label for="password">密码</label>
+            <input 
+                type="password" 
+                id="password" 
+                v-model="loginForm.password" 
+                @blur="validatePassword"
+                placeholder="请输入密码"
+            >
+            <div class="error-tip" id="passwordTip">密码不能为空</div>
+        </div>
+        
+        <!-- 登录按钮 -->
+        <button 
+            class="login-btn" 
+            @click="handleLogin"
+            :disabled="isLoading"
+        >
+            {{ isLoading ? '登录中...' : '登录' }}
+        </button>
+        
+        <!-- 登录结果提示 -->
+        <div class="message success" id="successMsg">登录成功！正在跳转...</div>
+        <div class="message fail" id="failMsg">登录失败：用户名或密码错误</div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                username: 'zhangsan',
+                password: '123',
+                // 登录表单数据
+                loginForm: {
+                    username: '',
+                    password: ''
+                },
+                // 加载状态
+                isLoading: false
+            },
+            methods: {
+                // 验证用户名
+                validateUsername() {
+                    const tip = document.getElementById('usernameTip');
+                    if (!this.loginForm.username.trim()) {
+                        tip.style.display = 'block';
+                        return false;
+                    }
+                    tip.style.display = 'none';
+                    return true;
+                },
+                // 验证密码
+                validatePassword() {
+                    const tip = document.getElementById('passwordTip');
+                    if (!this.loginForm.password.trim()) {
+                        tip.style.display = 'block';
+                        return false;
+                    }
+                    tip.style.display = 'none';
+                    return true;
+                },
+                // 表单整体验证
+                validateForm() {
+                    const isUsernameValid = this.validateUsername();
+                    const isPasswordValid = this.validatePassword();
+                    return isUsernameValid && isPasswordValid;
+                },
+                // 处理登录逻辑
+                handleLogin() {
+                    // 先验证表单
+                    if (!this.validateForm()) {
+                        return;
+                    }
+                    
+                    // 设置加载状态
+                    this.isLoading = true;
+                    
+                    // 隐藏之前的提示信息
+                    document.getElementById('successMsg').style.display = 'none';
+                    document.getElementById('failMsg').style.display = 'none';
+                    
+                    // 使用Axios发送登录请求
+                    axios({
+                        method: 'post',
+                        url: '/user/login', // 替换为你的实际登录接口地址
+                        data: this.loginForm,
+                        // 请求超时时间
+                        timeout: 5000,
+                    })
+                    .then(response => {
+                        // 假设接口返回 { code: 200, message: '登录成功' }
+                        console.log(response);
+                        if (response.data.code === 200) {
+                            document.getElementById('successMsg').style.display = 'block';
+                            // 登录成功后的操作，比如跳转到首页
+                            setTimeout(() => {
+                                window.location.href = '/front/hello.html'; // 替换为你的首页地址
+                            }, 1500 );
+                        } else {
+                            document.getElementById('failMsg').style.display = 'block';
+                        }
+                    })
+                    .catch(error => {
+                        // 处理请求失败（网络错误、接口报错等）
+                        console.error('登录请求失败：', error);
+                        document.getElementById('failMsg').style.display = 'block';
+                        document.getElementById('failMsg').innerText = '登录失败：网络异常，请重试';
+                    })
+                    .finally(() => {
+                        // 无论成功失败，都取消加载状态
+                        this.isLoading = false;
+                    });
+                }
+            }
+        });
+
+        // axios缓存机制
+        axios.defaults.timeout = 5000; // 5秒超时
+        axios.defaults.headers.common['Cache-Control'] = 'max-age=86400'; // 缓存一天
+    </script>
+</body>
+</html>

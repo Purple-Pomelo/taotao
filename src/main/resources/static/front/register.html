@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>用户注册页面</title>
+
+
+  <link rel="icon" href="/img/icon.png" type="image/x-icon">
+  <!-- CDN 依赖 -->
+  <script src="/js/vue.js"></script>
+  <script src="/js/element.js"></script>
+  <link rel="stylesheet" href="../css/element_index.css">
+  <script src="/js/axios.min.js"></script>
+
+  <style scoped>
+    .register-box {
+      width: 500px;
+      margin: 50px auto;
+      padding: 30px;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      box-shadow: 0 0 10px #eee;
+    }
+    .title {
+      text-align: center;
+      font-size: 24px;
+      margin-bottom: 30px;
+    }
+    .dialog-iframe {
+      width: 100%;
+      height: 500px;
+      border: none;
+    }
+
+    /*  -------------------------------验证style*/
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #f5f7fa;
+    }
+    .captcha-wrapper {
+      width: 380px;
+      margin: 80px auto;
+      padding: 25px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    }
+    .captcha-title {
+      font-size: 16px;
+      color: #333;
+      margin-bottom: 16px;
+    }
+    /* 验证图片区域 */
+    .captcha-img-area {
+      position: relative;
+      width: 100%;
+      height: 180px;
+      border-radius: 8px;
+      overflow: hidden;
+      user-select: none;
+    }
+    /* 背景图 */
+    .bg-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* 缺口遮罩（透明镂空） */
+    .mask-hole {
+      position: absolute;
+      border-radius: 6px;
+      background: #000;;
+      /*background: rgba(17, 16, 16, 0.7);*/
+      box-shadow: 0 0 8px rgba(53, 231, 13, 0.2);
+      /* 确保不透明 */
+      opacity: 1;
+      z-index: 10;
+    }
+    /* 拖动缺口拼图 */
+    .drag-block {
+      position: absolute;
+      width: 50px;
+      height: 50px;
+      border-radius: 6px;
+      box-shadow: 0 0 6px rgba(0,0,0,0.3);
+      transition: left 0.2s ease;
+      cursor: grab;
+      z-index: 10;
+    }
+    /* 滑块条 */
+    .slider-box {
+      margin-top: 18px;
+    }
+    .tip-box {
+      margin-top: 15px;
+    }
+    .btn-refresh {
+      margin-top: 15px;
+    }
+    /* 成功动画 */
+    @keyframes successShine {
+      0% { transform: scale(0.8); opacity: 0.5; }
+      50% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .success-animate {
+      animation: successShine 0.5s ease;
+    }
+  </style>
+
+</head>
+<body>
+<div id="app">
+  <div class="register-box">
+    <h2 class="title">用户注册</h2>
+
+    <!-- 注册表单 -->
+    <el-form
+            ref="registerForm"
+            :model="form"
+            :rules="rules"
+            label-width="100px"
+    >
+      <el-form-item label="用户名" prop="username">
+        <el-input v-model="form.username" placeholder="请输入用户名"></el-input>
+      </el-form-item>
+
+      <el-form-item label="密码" prop="password">
+        <el-input v-model="form.password" type="password" placeholder="请输入密码"></el-input>
+      </el-form-item>
+
+      <el-form-item label="确认密码" prop="confirmPwd">
+        <el-input v-model="form.confirmPwd" type="password" placeholder="请再次输入密码"></el-input>
+      </el-form-item>
+
+      <el-form-item label="手机号" prop="phone">
+        <el-input v-model="form.phone" placeholder="请输入手机号"></el-input>
+      </el-form-item>
+
+      <el-form-item label="邮箱" prop="email">
+        <el-input v-model="form.email" placeholder="请输入邮箱"></el-input>
+      </el-form-item>
+
+      <el-form-item>
+        <el-button type="primary" @click="submit" :loading="loading">立即注册</el-button>
+        <el-button @click="reset">重置</el-button>
+      </el-form-item>
+    </el-form>
+  </div>
+
+  <!-- 弹窗：里面放 iframe 加载独立的验证页面 -->
+  <div>
+    <el-dialog
+            title="安全验证"
+            :visible.sync="showDialog"
+            width="70%"
+            :close-on-click-modal="false"
+            @close="handleCancel"
+    >
+      <!-- 图片验证区域 -->
+      <div class="captcha-img-area">
+        <img :src="bgImg" class="bg-img">
+
+        <!-- 缺口遮罩 -->
+        <div
+                class="mask-hole"
+                :style="{ left: targetX + 'px', top: targetY + 'px', width: '50px', height: '50px' }"
+        ></div>
+
+        <!-- 拖动缺口拼图 -->
+        <img
+                :src="bgImg"
+                class="drag-block"
+                :style="{
+        left: currentX + 'px',
+        top: targetY + 'px',
+        objectFit: 'cover',
+        clipPath: 'circle(100% at center)'
+      }"
+        >
+      </div>
+
+      <!-- 滑块 -->
+      <el-slider
+              v-model="currentX"
+              :max="330"
+              :disabled="verified"
+              @change="handleVerify"
+              class="slider-box"
+      ></el-slider>
+
+      <!-- 提示 -->
+      <el-alert
+              :title="msg"
+              :type="alertType"
+              v-if="msg"
+              show-icon
+              class="tip-box"
+              :class="{ 'success-animate': verified }"
+      ></el-alert>
+
+      <!-- 刷新 -->
+      <el-button
+              type="primary"
+              plain
+              icon="el-icon-refresh"
+              @click="initCaptcha"
+              class="btn-refresh"
+      >
+        刷新验证
+      </el-button>
+    </el-dialog>
+  </div>
+</div>
+
+<script>
+  new Vue({
+    el: '#app',
+    data() {
+      // 密码一致性校0验
+      const validatePass = (rule, value, callback) => {
+        if (value !== this.form.password) {
+          callback(new Error('两次输入密码不一致'))
+        } else {
+          callback()
+        }
+      }
+
+      return {
+        //滑动框数据
+        showDialog: false,      //滑动验证弹窗 默认关闭
+        bgImg: '',               // 背景图
+        currentX: 0,            // 滑块当前位置
+        targetX: 0,             // 缺口X坐标
+        targetY: 0,             // 缺口Y坐标
+        verified: false,        // 是否验证成功
+        msg: '',                //提示信息
+        alertType: '',          //警告框：成功绿 / 警告黄 / 错误红 / 信息蓝
+
+        //表单数据
+        loading: false,         //正在登陆
+
+        // 注册表单数据
+        form: {
+          username: '',
+          password: '',
+          confirmPwd: '',
+          phone: '',
+          email: ''
+        },
+        // 表单验证规则
+        rules: {
+          username: [
+            { required: true, message: '请输入用户名', trigger: 'blur' },
+            { min: 2, max: 15, message: '长度 2~15 位', trigger: 'blur' }
+          ],
+          password: [
+            { required: true, message: '请输入密码', trigger: 'blur' },
+            { min: 3, max: 20, message: '密码长度 3~20 位', trigger: 'blur' }
+          ],
+          confirmPwd: [
+            { required: true, message: '请确认密码', trigger: 'blur' },
+            { validator: validatePass, trigger: 'blur' }
+          ],
+          phone: [
+            { required: true, message: '请输入手机号', trigger: 'blur' },
+            { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }
+          ],
+          email: [
+            { required: true, message: '请输入邮箱', trigger: 'blur' },
+            { type: 'email', message: '邮箱格式不正确', trigger: 'blur' }
+          ]
+        },
+      }
+    },
+    methods: {
+      // 提交注册
+      async submit() {
+        //检查表单
+        const isValid = await this.checkForm()
+        if (!isValid){
+          // console.log("--------表单数据不合规----------")
+          return
+        }
+        await this.initCaptcha();
+        const ok = await this.openDialog();
+        if (!ok){
+          // console.log("--------验证失败----------")
+          return
+        }
+        // console.log("------------------------------")
+        this.$refs.registerForm.validate((valid) => {
+          if (!valid) return;
+          this.loading = true;
+          // 发送注册请求
+          axios.post('/user/register', this.form)
+                  .then(res => {
+                    console.log(res);
+                    console.log(res.data.code);
+                    if (res.data.code === 200){
+                      this.loading = false;
+                      this.$message.success('注册成功！');
+                      this.reset();
+                    }
+                    else if (res.data.code === 500) {
+                      this.loading = false;
+                      this.$message.error("服务器异常");
+                      this.reset();
+                    }
+                    else if (res.data.code === 601){
+                      console.log(res.data.code);
+                      this.loading = false;
+                      this.$message.error('用户名已存在！');
+                      this.reset();
+                    }
+                    else {
+                      this.loading = false;
+                      this.$message.error('注册失败！');
+                      this.reset();
+                    }
+                  })
+                  .catch(err => {
+                    this.loading = false;
+                    this.$message.error('注册失败：' + (err.response?.data?.msg || '网络异常'));
+                  })
+        })
+      },
+      //检查表单
+      checkForm(){
+        return new Promise((resolve) =>{
+          this.$refs.registerForm.validate((valid) => {
+            resolve(valid)
+          })
+        })
+      },
+      // 重置表单
+      reset() {
+        this.$refs.registerForm.resetFields()
+      },
+      //打开滑块验证弹窗
+      openDialog() {
+        return new Promise((resolve) =>{
+          this.showDialog = true
+          this.resolve = resolve
+        })
+      },
+      // 初始化验证
+      async initCaptcha() {
+        this.currentX = 0;
+        this.verified = false;
+        this.msg = '';
+        this.alertType = '';
+        // 随机图片
+        this.bgImg = `https://picsum.photos/380/180?random=${Date.now()}`;
+
+        try {
+          const { data } = await axios.get('/api/captcha/init');
+          if (data.code === 200) {
+            this.targetX = data.data.x;
+            this.targetY = data.data.y;
+            console.log("111")
+          }
+        } catch (err) {
+          this.msg = '验证初始化失败';
+          this.alertType = 'error';
+        }
+      },
+      // 拖动验证
+      async handleVerify(val) {
+        console.log("check")
+        //val是滑块移动距离，可以是value或者其他名字
+        if (this.verified) return;
+
+        try {
+          const { data } = await axios.post(
+                  '/api/captcha/check',
+                  `x=${val}`
+          );
+          console.log(data.code)
+          this.msg = data.data.msg;
+          if (data.code === 200) {
+            this.alertType = 'success';
+            this.showDialog = false;
+            this.verified = true;
+            this.resolve(true)
+          } else {
+            this.alertType = 'error';
+            this.resolve(false)
+            // 失败回弹
+            setTimeout(() => {
+              this.currentX = 0;
+            }, 600);
+          }
+        } catch (err) {
+          this.msg = '网络异常';
+          this.alertType = 'error';
+          this.resolve(false)
+        } finally {
+          await this.initCaptcha();
+        }
+      },
+      //取消验证
+      handleCancel() {
+        this.showDialog = false
+        this.resolve(false) // 通知主流程：取消
+      }
+    }
+  })
+</script>
+</body>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</html>
